@@ -30,14 +30,26 @@ RUN unzip /apollo-adminservice/apollo-adminservice-${VERSION}-github.zip -d /apo
     && rm -rf /apollo-adminservice/apollo-adminservice-${VERSION}-github.zip \
     && chmod +x /apollo-adminservice/scripts/startup.sh 
 
-FROM eclipse-temurin:17-jre-jammy
+# 运行时基于 Debian 12 (bookworm)，JRE 取自 eclipse-temurin:17-jre
+FROM debian:bookworm-slim
 LABEL maintainer="g632104866@gmail.com;finchcn@gmail.com;ameizi<sxyx2008@163.com>"
 
-ENV APOLLO_RUN_MODE "Docker"
-ENV SERVER_PORT 8090
+ENV JAVA_HOME=/opt/java/openjdk
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
+ENV LANG=C.UTF-8
+ENV APOLLO_RUN_MODE="Docker"
+ENV SERVER_PORT=8090
 
-RUN DEBIAN_FRONTEND=noninteractive apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends procps curl bash tzdata \
+COPY --from=eclipse-temurin:17-jre /opt/java/openjdk /opt/java/openjdk
+
+# 先 upgrade 将基础镜像中已安装的包（apt/libbrotli1/libssl3 等）升级到 bookworm-security 的最新版本，
+# 再显式 install 有 CVE 历史的包，避免被后续精简掉
+# 切换为阿里云源（含 debian-security）；用 http 是因为此时尚未安装 ca-certificates
+RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources \
+    && DEBIAN_FRONTEND=noninteractive apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends perl-base openssl libssl3 libexpat1 \
+     libpcre2-8-0 ca-certificates procps curl bash tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
     && echo "Asia/Shanghai" > /etc/timezone
