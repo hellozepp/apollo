@@ -44,10 +44,12 @@ ENV SERVER_PORT=8090
 
 COPY --from=eclipse-temurin:17-jre /opt/java/openjdk /opt/java/openjdk
 
-# perl-base/openssl/libssl3/libexpat1/libpcre2-8-0 有 CVE，install 会将已安装的包升级到 bookworm-security 中的最新版本
+# 先 upgrade 将基础镜像中已安装的包（apt/libbrotli1/libssl3 等）升级到 bookworm-security 的最新版本，
+# 再显式 install 有 CVE 历史的包，避免被后续精简掉
 # 切换为阿里云源（含 debian-security）；用 http 是因为此时尚未安装 ca-certificates
 RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources \
     && DEBIAN_FRONTEND=noninteractive apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends perl-base openssl libssl3 libexpat1 \
      libpcre2-8-0 ca-certificates procps curl bash tzdata \
     && rm -rf /var/lib/apt/lists/* \
